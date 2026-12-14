@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Search, RefreshCw, Users } from "lucide-react";
+import { Search, RefreshCw, Users, ChevronLeft, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Sidebar from "../components/Sidebar";
 
@@ -16,7 +16,12 @@ export default function StudentsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  async function loadStudents() {
+  const [currentPage, setCurrentPage] = useState(1);
+  const [lastPage, setLastPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const perPage = 15;
+
+  async function loadStudents(page = currentPage) {
     const token = localStorage.getItem("token");
 
     if (!token) {
@@ -29,7 +34,7 @@ export default function StudentsPage() {
 
     try {
       const response = await fetch(
-        `${API}/students?search=${encodeURIComponent(search)}`,
+        `${API}/students?search=${encodeURIComponent(search)}&page=${page}`,
         {
           headers: {
             Accept: "application/json",
@@ -51,7 +56,12 @@ export default function StudentsPage() {
         throw new Error(result.message || "Gagal mengambil data siswa");
       }
 
-      setStudents(result.data?.data ?? []);
+      const pagination = result.data;
+
+      setStudents(pagination?.data ?? []);
+      setCurrentPage(pagination?.current_page ?? 1);
+      setLastPage(pagination?.last_page ?? 1);
+      setTotal(pagination?.total ?? 0);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Terjadi kesalahan"
@@ -62,37 +72,34 @@ export default function StudentsPage() {
   }
 
   useEffect(() => {
-    loadStudents();
+    loadStudents(1);
   }, []);
+
+  const startData = total === 0 ? 0 : (currentPage - 1) * perPage + 1;
+  const endData = Math.min(currentPage * perPage, total);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 md:flex">
-
-      {/* SIDEBAR */}
       <Sidebar />
 
-      {/* KONTEN UTAMA */}
       <main className="min-w-0 flex-1 p-5 md:p-8">
         <div className="mx-auto max-w-7xl">
 
-          {/* HEADER */}
           <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-sm text-slate-500">
                 Yayasan Bina Harapan
               </p>
-
               <h1 className="mt-1 text-2xl font-bold text-slate-900">
                 Data Siswa
               </h1>
-
               <p className="mt-1 text-sm text-slate-500">
                 Kelola seluruh data siswa yayasan.
               </p>
             </div>
 
             <button
-              onClick={loadStudents}
+              onClick={() => loadStudents()}
               className="rounded-xl border bg-white p-3 text-slate-600 hover:bg-slate-50"
               title="Refresh data"
             >
@@ -100,7 +107,6 @@ export default function StudentsPage() {
             </button>
           </header>
 
-          {/* SEARCH */}
           <div className="mb-6 rounded-2xl border bg-white p-5 shadow-sm">
             <div className="mb-4 flex items-center gap-3">
               <div className="rounded-xl bg-blue-50 p-3 text-blue-700">
@@ -111,9 +117,8 @@ export default function StudentsPage() {
                 <p className="font-semibold text-slate-800">
                   Daftar Siswa
                 </p>
-
                 <p className="text-xs text-slate-500">
-                  {students.length} siswa ditampilkan di halaman ini
+                  Total {total} siswa terdaftar
                 </p>
               </div>
             </div>
@@ -121,13 +126,12 @@ export default function StudentsPage() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                loadStudents();
+                loadStudents(1);
               }}
               className="flex gap-2"
             >
               <div className="flex flex-1 items-center gap-2 rounded-xl border px-4">
                 <Search size={18} className="text-slate-400" />
-
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -145,14 +149,12 @@ export default function StudentsPage() {
             </form>
           </div>
 
-          {/* ERROR */}
           {error && (
             <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
               {error}
             </div>
           )}
 
-          {/* TABLE */}
           <div className="overflow-x-auto rounded-2xl border bg-white shadow-sm">
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase text-slate-500">
@@ -169,42 +171,28 @@ export default function StudentsPage() {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td
-                      colSpan={6}
-                      className="p-8 text-center text-slate-400"
-                    >
+                    <td colSpan={6} className="p-8 text-center text-slate-400">
                       Memuat data...
                     </td>
                   </tr>
                 ) : students.length === 0 ? (
                   <tr>
-                    <td
-                      colSpan={6}
-                      className="p-8 text-center text-slate-400"
-                    >
+                    <td colSpan={6} className="p-8 text-center text-slate-400">
                       Data siswa tidak ditemukan.
                     </td>
                   </tr>
                 ) : (
                   students.map((student) => (
-                    <tr
-                      key={student.id}
-                      className="border-t hover:bg-slate-50"
-                    >
+                    <tr key={student.id} className="border-t hover:bg-slate-50">
                       <td className="p-5">{student.nis}</td>
-
                       <td className="p-5 font-semibold text-slate-800">
                         {student.name}
                       </td>
-
                       <td className="p-5">{student.class}</td>
-
                       <td className="p-5">{student.major}</td>
-
                       <td className="p-5">
                         {student.parent_name ?? "-"}
                       </td>
-
                       <td className="p-5">
                         <span
                           className={`rounded-full px-3 py-1 text-xs font-semibold ${
@@ -221,6 +209,38 @@ export default function StudentsPage() {
                 )}
               </tbody>
             </table>
+          </div>
+
+          {/* PAGINATION */}
+          <div className="mt-5 flex flex-col gap-4 rounded-2xl border bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-slate-500">
+              Menampilkan <strong>{startData}-{endData}</strong> dari{" "}
+              <strong>{total}</strong> siswa
+            </p>
+
+            <div className="flex items-center justify-between gap-3 sm:justify-end">
+              <button
+                onClick={() => loadStudents(currentPage - 1)}
+                disabled={currentPage <= 1 || loading}
+                className="flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeft size={17} />
+                Sebelumnya
+              </button>
+
+              <span className="whitespace-nowrap text-sm font-semibold text-slate-700">
+                {currentPage} / {lastPage}
+              </span>
+
+              <button
+                onClick={() => loadStudents(currentPage + 1)}
+                disabled={currentPage >= lastPage || loading}
+                className="flex items-center gap-2 rounded-xl bg-blue-900 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Selanjutnya
+                <ChevronRight size={17} />
+              </button>
+            </div>
           </div>
 
           <p className="mt-8 text-center text-xs text-slate-400">
